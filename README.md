@@ -2,6 +2,8 @@
 
 A menu bar app that makes switching windows on macOS work the way people coming from Windows expect, and the way European keyboards make awkward.
 
+Product page, with a demo of the switcher you can try in the browser: https://42forge-be.github.io/macadapt-site/ (source in [42forge-be/macadapt-site](https://github.com/42forge-be/macadapt-site)).
+
 It adds two shortcuts:
 
 | Shortcut | Switches between |
