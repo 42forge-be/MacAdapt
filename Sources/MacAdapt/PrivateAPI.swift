@@ -1,10 +1,11 @@
 import ApplicationServices
 import Foundation
 
-/// Undocumented system calls, used for two things the public API can't do:
-/// telling which on-screen window an Accessibility element is, and bringing a
+/// Undocumented system calls, used for three things the public API can't do:
+/// telling which on-screen window an Accessibility element is, bringing a
 /// single window of another app to the front without dragging all of that
-/// app's other windows along (the Windows Alt+Tab behaviour).
+/// app's other windows along (the Windows Alt+Tab behaviour), and taking a
+/// picture of one window even while it is minimized.
 ///
 /// Every symbol is looked up at runtime. If Apple removes one in a future
 /// macOS, the lookup returns nil and callers fall back to public API, instead
@@ -14,6 +15,8 @@ enum PrivateAPI {
     private typealias GetPSNFn = @convention(c) (pid_t, UnsafeMutablePointer<ProcessSerialNumber>) -> OSStatus
     private typealias SetFrontFn = @convention(c) (UnsafeMutablePointer<ProcessSerialNumber>, CGWindowID, UInt32) -> CGError
     private typealias PostEventFn = @convention(c) (UnsafeMutablePointer<ProcessSerialNumber>, UnsafeMutablePointer<UInt8>) -> CGError
+    private typealias ConnectionFn = @convention(c) () -> Int32
+    private typealias CaptureFn = @convention(c) (Int32, UnsafeMutablePointer<CGWindowID>, UInt32, UInt32) -> Unmanaged<CFArray>?
 
     private static let skyLight = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_LAZY)
     private static let anyImage = UnsafeMutableRawPointer(bitPattern: -2) // RTLD_DEFAULT
@@ -27,6 +30,23 @@ enum PrivateAPI {
     private static let getPSN: GetPSNFn? = lookup("GetProcessForPID", in: anyImage)
     private static let setFront: SetFrontFn? = lookup("_SLPSSetFrontProcessWithOptions", in: skyLight)
     private static let postEvent: PostEventFn? = lookup("SLPSPostEventRecordTo", in: skyLight)
+    private static let mainConnection: ConnectionFn? = lookup("CGSMainConnectionID", in: skyLight)
+    private static let captureList: CaptureFn? = lookup("CGSHWCaptureWindowList", in: skyLight)
+
+    /// Whether single-window capture is possible at all on this macOS.
+    static var canCaptureWindows: Bool { mainConnection != nil && captureList != nil }
+
+    /// A picture of one window at 1x, including minimized windows. Needs
+    /// Screen Recording access; returns nil without it. Safe off the main thread.
+    static func captureWindow(_ id: CGWindowID) -> CGImage? {
+        guard let mainConnection, let captureList else { return nil }
+        var id = id
+        let ignoreClipShape: UInt32 = 0x0800
+        let nominalResolution: UInt32 = 0x0200
+        let images = captureList(mainConnection(), &id, 1, ignoreClipShape | nominalResolution)?
+            .takeRetainedValue() as? [CGImage]
+        return images?.first
+    }
 
     /// The window-server ID behind an Accessibility window element.
     static func windowID(of element: AXUIElement) -> CGWindowID? {

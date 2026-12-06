@@ -4,12 +4,15 @@ import SwiftUI
 /// moment the Accessibility switch is turned on.
 final class AppState: ObservableObject {
     @Published var trusted = false
+    /// Screen Recording access, which window previews need.
+    @Published var previewsPermitted = false
     @Published var shortcutLabel = "⌘ + key above Tab"
 }
 
 struct OnboardingView: View {
     @ObservedObject var state: AppState
     let openSettings: () -> Void
+    let enablePreviews: () -> Void
     let done: () -> Void
 
     var body: some View {
@@ -102,6 +105,8 @@ struct OnboardingView: View {
                     .padding(.top, 6)
             }
 
+            previews
+
             Text("MacAdapt lives in the menu bar. You can change the keys there.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
@@ -112,6 +117,28 @@ struct OnboardingView: View {
             .controlSize(.large)
             .buttonStyle(.borderedProminent)
             .keyboardShortcut(.defaultAction)
+        }
+    }
+
+    /// Optional second permission. The app is fully usable without it.
+    @ViewBuilder
+    private var previews: some View {
+        if state.previewsPermitted {
+            Label("Window previews are on", systemImage: "rectangle.grid.2x2")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+        } else {
+            VStack(spacing: 8) {
+                Text("Want a picture of each window instead of a list? That needs Screen Recording access. Pictures stay on this Mac, and macOS will ask you to reopen MacAdapt.")
+                    .font(.callout)
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Turn on window previews…", action: enablePreviews)
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity)
+            .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
         }
     }
 

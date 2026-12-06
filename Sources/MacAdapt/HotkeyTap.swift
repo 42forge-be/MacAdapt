@@ -21,6 +21,8 @@ final class HotkeyTap {
     var onRelease: (() -> Void)?
     /// Called on the main thread when Escape is pressed while the modifier is still held.
     var onCancel: (() -> Void)?
+    /// Called on the main thread for an arrow key while the modifier is still held.
+    var onMove: ((SwitcherMove) -> Void)?
 
     private var port: CFMachPort?
     private var source: CFRunLoopSource?
@@ -66,6 +68,8 @@ final class HotkeyTap {
         cycling = nil
     }
 
+    private static let arrows: [CGKeyCode: SwitcherMove] = [123: .left, 124: .right, 125: .down, 126: .up]
+
     /// Returns true when the event was ours and must not reach the app.
     fileprivate func handle(type: CGEventType, event: CGEvent) -> Bool {
         switch type {
@@ -90,6 +94,11 @@ final class HotkeyTap {
                 cycling = nil
                 log.notice("cancelled with escape")
                 onCancel?()
+                return true
+            }
+
+            if cycling != nil, let move = Self.arrows[pressed] {
+                DispatchQueue.main.async { [weak self] in self?.onMove?(move) }
                 return true
             }
 

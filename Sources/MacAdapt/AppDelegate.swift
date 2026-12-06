@@ -28,6 +28,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         tap.onCancel = { [weak self] in
             self?.cycler.cancel()
         }
+        tap.onMove = { [weak self] move in
+            guard let self, let index = self.overlay.target(for: move) else { return }
+            self.cycler.select(index)
+        }
+        overlay.onPick = { [weak self] index in
+            self?.cycler.choose(index)
+        }
         cycler.onUpdate = { [weak self] snapshot in
             self?.overlay.update(snapshot)
         }
@@ -63,6 +70,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func refreshTrust() {
         let trusted = AXIsProcessTrusted()
         if trusted != state.trusted { state.trusted = trusted }
+        let previews = Thumbnails.hasAccess
+        if previews != state.previewsPermitted { state.previewsPermitted = previews }
 
         if trusted {
             if !tap.isRunning, tap.start() { cycler.prewarm() }
@@ -91,6 +100,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let view = OnboardingView(
                 state: state,
                 openSettings: { [weak self] in self?.requestAccessibility() },
+                enablePreviews: { [weak self] in self?.togglePreviews() },
                 done: { [weak self] in self?.onboardingWindow?.close() }
             )
             let window = NSWindow(contentViewController: NSHostingController(rootView: view))
@@ -150,6 +160,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         allWindows.state = Settings.allWindowsEnabled ? .on : .off
         menu.addItem(allWindows)
 
+        let previews = item("Show Window Previews", #selector(togglePreviews))
+        previews.state = (Settings.previewsEnabled && Thumbnails.hasAccess) ? .on : .off
+        menu.addItem(previews)
+
         let minimized = item("Include Minimized Windows", #selector(toggleMinimized))
         minimized.state = Settings.includeMinimized ? .on : .off
         menu.addItem(minimized)
@@ -197,6 +211,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func toggleAllWindows() {
         Settings.allWindowsEnabled.toggle()
+    }
+
+    @objc private func togglePreviews() {
+        if Thumbnails.hasAccess {
+            Settings.previewsEnabled.toggle()
+        } else {
+            // Not permitted yet: ask. macOS applies it once MacAdapt is reopened.
+            Settings.previewsEnabled = true
+            Thumbnails.requestAccess()
+        }
     }
 
     @objc private func toggleMinimized() {

@@ -5,6 +5,7 @@ enum Settings {
     private static let hotkeyKey = "hotkeyChoice"
     private static let includeMinimizedKey = "includeMinimized"
     private static let allWindowsKey = "allWindowsEnabled"
+    private static let previewsKey = "previewsEnabled"
 
     static var hotkey: HotkeyChoice {
         get { defaults.string(forKey: hotkeyKey).flatMap(HotkeyChoice.init(rawValue:)) ?? .aboveTab }
@@ -15,6 +16,13 @@ enum Settings {
     static var allWindowsEnabled: Bool {
         get { defaults.object(forKey: allWindowsKey) as? Bool ?? true }
         set { defaults.set(newValue, forKey: allWindowsKey) }
+    }
+
+    /// Show window pictures in a grid. Only takes effect once Screen
+    /// Recording access is granted; until then the plain list is used.
+    static var previewsEnabled: Bool {
+        get { defaults.object(forKey: previewsKey) as? Bool ?? true }
+        set { defaults.set(newValue, forKey: previewsKey) }
     }
 
     static var includeMinimized: Bool {

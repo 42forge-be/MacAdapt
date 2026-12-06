@@ -52,11 +52,12 @@ final class IconCache {
         return small
     }
 
-    /// A 24 pt copy with a single 2x bitmap, so drawing it is a plain blit.
+    /// A 40 pt copy (the largest size any view draws) with a single 2x
+    /// bitmap, so drawing it is a plain blit.
     private static func thumbnail(of image: NSImage) -> NSImage {
-        let points = NSSize(width: 24, height: 24)
+        let points = NSSize(width: 40, height: 40)
         guard let bitmap = NSBitmapImageRep(
-            bitmapDataPlanes: nil, pixelsWide: 48, pixelsHigh: 48,
+            bitmapDataPlanes: nil, pixelsWide: 80, pixelsHigh: 80,
             bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
             colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
         ) else { return image }

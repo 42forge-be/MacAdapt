@@ -9,7 +9,9 @@ It adds two shortcuts:
 | **⌘ + the key above Tab** | Windows of the app you are in |
 | **⌥ + Tab** | All windows of all apps, like Alt+Tab on Windows |
 
-Hold the modifier and tap the key to move through a list, let go to switch. **⇧** goes backwards, **Esc** cancels. A single quick tap flips to the previous window without showing the list.
+Hold the modifier and tap the key to move through the open windows, let go to switch. **⇧** goes backwards, the **arrow keys** move in any direction, a **click** picks a window directly, and **Esc** cancels. A single quick tap flips to the previous window without showing anything.
+
+The windows are shown as a grid of live pictures, each shaped like its window, or as a plain list. See [Window previews](#window-previews).
 
 ## What it fixes
 
@@ -37,9 +39,15 @@ This compiles the package, assembles `build/MacAdapt.app`, signs it and launches
 
 On first launch a welcome window asks for **Accessibility** access (System Settings → Privacy & Security → Accessibility). MacAdapt needs it to see other apps' windows and bring them forward. The window updates by itself once access is granted.
 
+### Window previews
+
+The grid of window pictures needs a second, optional permission: **Screen Recording** (System Settings → Privacy & Security → Screen & System Audio Recording). Turn it on from the welcome window or with **Show Window Previews** in the menu, then quit and reopen MacAdapt, which macOS requires before the permission applies.
+
+Without it, MacAdapt works the same and shows a list of titles instead. Pictures are taken on the Mac when the switcher opens, held in memory only for the windows listed, and never saved or sent anywhere. macOS may remind you from time to time that MacAdapt can record the screen.
+
 ### Signing
 
-macOS ties the Accessibility grant to the app's code signature. The build script signs with the first code-signing certificate in your keychain, so the grant survives rebuilds. With no certificate it signs ad hoc, and you have to grant access again after every build. Set `SIGN_IDENTITY` to choose a specific certificate.
+macOS ties the Accessibility and Screen Recording grants to the app's code signature. The build script signs with the first code-signing certificate in your keychain, so the grants survive rebuilds. With no certificate it signs ad hoc, and you have to grant access again after every build. Set `SIGN_IDENTITY` to choose a specific certificate.
 
 ## Settings
 
@@ -47,6 +55,7 @@ All in the menu bar icon's menu:
 
 - Which physical key ⌘ pairs with: the key above Tab, or the extra key next to left Shift on ISO keyboards
 - ⌥+Tab on or off
+- Show window previews
 - Include minimized windows
 - Launch at login
 
@@ -82,13 +91,16 @@ Show its log for the last five minutes. It records key codes and window counts, 
 
 - **`HotkeyTap`** installs a system-wide event tap and matches the shortcuts by key code, reading the keyboard type from each event so a laptop keyboard and an external one can differ.
 - **`WindowCycler`** reads windows through the Accessibility API on a background queue, keeps a stable list for as long as the modifier is held, and focuses the selection on release.
-- **`SwitcherOverlay`** draws the list in a non-activating panel.
-- **`PrivateAPI`** wraps the undocumented calls used to map Accessibility windows to on-screen windows and to raise a single window of another app. They are looked up at runtime; if one is missing, MacAdapt falls back to a normal app switch.
+- **`SwitcherOverlay`** draws the grid or the list in a non-activating panel, so the app you are in keeps focus until you let go.
+- **`GridLayout`** sizes the cards: every picture has the same height and its window's own proportions, rows are evened out, and the picture height shrinks until everything fits on screen.
+- **`Thumbnails`** takes the window pictures in the background and keeps small copies for the windows currently listed.
+- **`PrivateAPI`** wraps the undocumented calls used to map Accessibility windows to on-screen windows, to raise a single window of another app, and to picture one window even while it is minimized. They are looked up at runtime; if one is missing, MacAdapt falls back to a normal app switch or to the list.
 
 ## Known limits
 
 - Windows on other Spaces and in full screen are not listed.
-- The list is keyboard-only; clicking a row does nothing.
+- Tabs merged into one window count as one window.
+- Window previews have only been tested with MacAdapt started from a terminal that has Screen Recording access, not yet with the permission granted to MacAdapt itself.
 - It depends on undocumented macOS calls and on Accessibility access, so it cannot be distributed through the Mac App Store.
 - Not yet tested: windows of hidden apps, and restoring a minimized window that belongs to another app.
 

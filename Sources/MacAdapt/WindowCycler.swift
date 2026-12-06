@@ -9,8 +9,12 @@ struct SwitcherItem: Identifiable, Equatable {
     /// Small trailing label: "Minimized" or "Hidden".
     let tag: String?
     let pid: pid_t
-    /// Owning app, shown per row when the list spans several apps.
-    let appName: String?
+    /// Name of the owning app.
+    let appName: String
+    /// Window-server ID, used to fetch a preview picture. Nil if unknown.
+    let windowID: CGWindowID?
+    /// Width divided by height of the window, for a card of matching shape.
+    let aspect: CGFloat
 }
 
 /// What the overlay needs to draw after a press.
@@ -56,6 +60,7 @@ final class WindowCycler {
         let windowID: CGWindowID?
         let title: String
         let minimized: Bool
+        let size: CGSize?
     }
 
     private struct Session {
@@ -104,6 +109,19 @@ final class WindowCycler {
         queue.async { _ = Self.entriesAcrossApps(apps, includeMinimized: true) }
     }
 
+    /// Arrow keys: jump the selection straight to a position in the list.
+    func select(_ index: Int) {
+        queue.async { [weak self] in self?.performSelect(index) }
+    }
+
+    /// Mouse click on a window in the list: select it and switch right away.
+    func choose(_ index: Int) {
+        queue.async { [weak self] in
+            self?.performSelect(index)
+            self?.finish(commit: true)
+        }
+    }
+
     /// Modifier released: bring the selected window forward.
     func commit() {
         queue.async { [weak self] in self?.finish(commit: true) }
@@ -149,11 +167,23 @@ final class WindowCycler {
         }
         current.presses += 1
         session = current
+        publish(current)
+    }
 
+    private func performSelect(_ index: Int) {
+        guard var current = session, current.entries.indices.contains(index) else { return }
+        current.index = index
+        // Counts as a deliberate move, so the list shows without waiting.
+        current.presses = max(current.presses + 1, 2)
+        session = current
+        publish(current)
+    }
+
+    private func publish(_ current: Session) {
         let snapshot = SwitcherSnapshot(
-            scope: scope,
-            heading: scope == .currentApp ? front.name : "All Windows",
-            headingPid: scope == .currentApp ? front.pid : nil,
+            scope: current.scope,
+            heading: current.scope == .currentApp ? current.front.name : "All Windows",
+            headingPid: current.scope == .currentApp ? current.front.pid : nil,
             items: current.items,
             selected: current.index,
             presses: current.presses
@@ -200,7 +230,9 @@ final class WindowCycler {
                 minimized: entry.minimized,
                 tag: entry.minimized ? "Minimized" : (entry.info.hidden ? "Hidden" : nil),
                 pid: entry.info.pid,
-                appName: scope == .allApps ? entry.info.name : nil
+                appName: entry.info.name,
+                windowID: entry.windowID,
+                aspect: entry.size.map { $0.height > 0 ? $0.width / $0.height : 1.5 } ?? 1.5
             )
         }
 
@@ -221,7 +253,8 @@ final class WindowCycler {
                 info: info,
                 windowID: PrivateAPI.windowID(of: window),
                 title: string(window, kAXTitleAttribute)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "",
-                minimized: isMinimized(window)
+                minimized: isMinimized(window),
+                size: size(of: window)
             )
         }
     }
@@ -323,6 +356,15 @@ final class WindowCycler {
     private static func setMinimized(_ window: AXUIElement, _ minimized: Bool) {
         let flag: CFBoolean = minimized ? kCFBooleanTrue : kCFBooleanFalse
         AXUIElementSetAttributeValue(window, kAXMinimizedAttribute as CFString, flag)
+    }
+
+    private static func size(of window: AXUIElement) -> CGSize? {
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(window, kAXSizeAttribute as CFString, &value) == .success,
+              let value, CFGetTypeID(value) == AXValueGetTypeID()
+        else { return nil }
+        var size = CGSize.zero
+        return AXValueGetValue(value as! AXValue, .cgSize, &size) ? size : nil
     }
 
     static func string(_ element: AXUIElement, _ attribute: String) -> String? {
